@@ -57,7 +57,7 @@ jobs:
       - name: Build PrusaSlicer
         shell: cmd
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="%CD%/deps/build/destdir/usr/local"
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="%CD%/deps/build/destdir/usr/local" -DSLIC3R_ENABLE_WIN10_MESH_REPAIR=OFF -DSLIC3R_BUILD_TESTS=OFF
           cmake --build build --config Release --target slic3r-app-launcher -- /m
       - name: Package portable folder
         shell: pwsh
