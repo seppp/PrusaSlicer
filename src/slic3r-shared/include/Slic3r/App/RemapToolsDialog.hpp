@@ -23,7 +23,7 @@ class ToggleButton;
 } // namespace Yoga
 
 class Navigator;
-class ExtruderIdButtonGroup;
+class RemapToolPicker;
 
 /**
  * @brief Dialog that moves everything printed by one tool to another tool in the open project.
@@ -53,7 +53,7 @@ private:
         int tool{0};
         int part_count{0};
         Yoga::Text* badge{nullptr};
-        ExtruderIdButtonGroup* picker{nullptr};
+        RemapToolPicker* picker{nullptr};
         int target{0};
     };
 

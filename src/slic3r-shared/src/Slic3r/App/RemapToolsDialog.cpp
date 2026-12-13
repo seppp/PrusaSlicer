@@ -1,7 +1,7 @@
 #include "Slic3r/App/RemapToolsDialog.hpp"
 
 #include "Slic3r/App/AppServices.hpp"
-#include "Slic3r/App/Config/ExtruderIdButtonGroup.hpp"
+#include "Slic3r/App/Yoga/RectangleButton.hpp"
 #include "Slic3r/App/ExtruderIcon.hpp"
 #include "Slic3r/App/IDialogManager.hpp"
 #include "Slic3r/App/Navigator.hpp"
@@ -53,6 +53,69 @@ std::string count_label(int parts, int others)
 }
 
 } // namespace
+
+/**
+ * @brief Row of always visible tool buttons (colour circle with the tool number); the picked
+ * one gets an accent background. Exactly one is always picked.
+ */
+class RemapToolPicker : public Item
+{
+public:
+    RemapToolPicker(int tool_count, const std::vector<Domain::ColorRGB>& colors)
+    {
+        set_object_name("RemapToolPicker");
+        set_orientation(Orientation::Horizontal);
+        set_align_items(YGAlignCenter);
+        set_gap(4_fpx);
+        m_group.set_always_checked(true);
+
+        for (int tool = 1; tool <= tool_count; ++tool) {
+            RectangleButton* button = emplace_back<RectangleButton>(
+                fmt::format(fmt::runtime(_u8L("Tool {}")), tool)
+            );
+            button->set_checkable(true);
+            button->set_content_padding({3_fpx, 3_fpx});
+            button->set_rounding(14.f);
+            button->set_background_color(Color::ButtonTransparent);
+            button->set_background_color_checked(Color::AccentPrimary);
+
+            ExtruderIcon* icon = button->emplace_back<ExtruderIcon>();
+            icon->set_width(22_fpx);
+            if (tool - 1 < static_cast<int>(colors.size())) {
+                const Domain::ColorRGB& c = colors[tool - 1];
+                icon->set_extruder_color(ImColor(c.r(), c.g(), c.b(), 1.f));
+            } else {
+                icon->set_invalid();
+            }
+            icon->set_extruder_index(tool);
+            icon->set_extruder_index_visible(true);
+
+            m_group.insert_button(button);
+            m_buttons.push_back(button);
+        }
+
+        m_group.callbacks().action = [this](AbstractButton* button)
+        {
+            const auto it = std::ranges::find(m_buttons, button);
+            if (it != m_buttons.end() && on_pick) {
+                on_pick(static_cast<int>(it - m_buttons.begin()) + 1);
+            }
+        };
+    }
+
+    void set_selected(int tool)
+    {
+        if (tool >= 1 && tool <= static_cast<int>(m_buttons.size())) {
+            m_buttons[tool - 1]->set_checked(true);
+        }
+    }
+
+    std::function<void(int tool)> on_pick{nullptr};
+
+private:
+    ButtonGroup m_group;
+    std::vector<RectangleButton*> m_buttons;
+};
 
 RemapToolsDialog::RemapToolsDialog(Biz::ProjectInteractor& project_interactor, Navigator& navigator) :
     Dialog({_u8L("Remap tools")}, "RemapToolsDialog"),
@@ -139,7 +202,7 @@ RemapToolsDialog::RemapToolsDialog(Biz::ProjectInteractor& project_interactor, N
     {
         for (Row& row : m_row_data) {
             row.target = row.tool;
-            row.picker->set_selected_extruder(row.tool);
+            row.picker->set_selected(row.tool);
         }
         update_preview();
     };
@@ -312,18 +375,11 @@ void RemapToolsDialog::rebuild()
         Text* count = labels->emplace_back<Text>(count_label(parts, others));
         count->set_text_color(m_theme->color_imgui(Color::Text, Platform::ColorGroup::Disabled));
 
-        row.picker = line->emplace_back<ExtruderIdButtonGroup>(m_project_interactor, false);
-        row.picker->set_selected_extruder(tool);
-        row.picker->callbacks().action = [this, index](AbstractButton*)
+        row.picker = line->emplace_back<RemapToolPicker>(std::max(tool_count, tool), colors);
+        row.picker->set_selected(tool);
+        row.picker->on_pick = [this, index](int picked)
         {
-            Row& r = m_row_data[index];
-            const std::optional<int> picked = r.picker->selected_extruder_id();
-            if (!picked || *picked <= 0) {
-                // Clicked the checked button again: keep the current choice.
-                r.picker->set_selected_extruder(r.target);
-                return;
-            }
-            r.target = *picked;
+            m_row_data[index].target = picked;
             update_preview();
         };
 
@@ -384,8 +440,17 @@ void RemapToolsDialog::update_preview()
         ));
     }
 
-    m_apply_button->set_enabled(!map.empty());
-    m_reset_button->set_enabled(!map.empty());
+    // Stays enabled (a disabled accent button is hard to read); styled neutral until there is
+    // something to apply, and apply() does nothing then.
+    if (map.empty()) {
+        m_apply_button->set_background_color(Color::Button);
+        m_apply_button->set_label_color(m_theme->color_imgui(Color::Text));
+        m_apply_button->set_tooltip(_u8L("Pick a new tool on a row first."));
+    } else {
+        m_apply_button->set_background_color(Color::AccentPrimary);
+        m_apply_button->set_label_color(ImColor(255, 255, 255));
+        m_apply_button->set_tooltip(std::string{});
+    }
     m_apply_button->set_label(
         changed_parts == 1 ? _u8L("Remap 1 part")
         : changed_parts > 1 ? fmt::format(fmt::runtime(_u8L("Remap {} parts")), changed_parts)
