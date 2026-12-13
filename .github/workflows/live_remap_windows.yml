@@ -5,9 +5,10 @@ name: Live remap - Windows build
 
 on:
   workflow_dispatch:
+  # Builds on pushes to master only; build any other branch with "Run workflow" on the Actions page.
   push:
     branches:
-      - live-tool-remap
+      - master
 
 concurrency:
   group: live-remap-windows-${{ github.ref }}
