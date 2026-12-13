@@ -75,6 +75,12 @@ public:
      */
     bool can_remap_tools() const;
 
+    /**
+     * @brief The Remap tools dialog (Plater only, else nullptr). It has to be registered in the
+     * render module's DialogNavigation before it is opened.
+     */
+    RemapToolsDialog* remap_tools_dialog() const { return m_remap_tools_dialog; }
+
     std::function<void()> on_config_container_added{nullptr};
 
 private:

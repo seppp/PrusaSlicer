@@ -1,4 +1,5 @@
 #include "Slic3r/App/Plater/PlaterRenderModule.hpp"
+#include "Slic3r/App/RemapToolsDialog.hpp"
 
 #include "Slic3r/Directories.hpp"
 #include "Slic3r/Domain/Types.hpp"
@@ -852,6 +853,9 @@ void PlaterRenderModule::init_dialog_navigation()
     m_dialog_navigation.insert_dialog(&m_sidebar_print->print_settings_dialog());
     m_dialog_navigation.insert_dialog(m_sidebar_print->tool_to_feature_dialog());
     m_dialog_navigation.insert_dialog(&m_sidebar_print->print_mode_dialog());
+    if (m_object_list.get() != nullptr && m_object_list->remap_tools_dialog() != nullptr) {
+        m_dialog_navigation.insert_dialog(m_object_list->remap_tools_dialog());
+    }
     m_dialog_navigation.insert_dialog(m_preferences_dialog.get());
     m_dialog_navigation.insert_dialog(m_invalid_data_dialog.get());
     m_dialog_navigation.insert_dialog(m_effective_values_dialog.get());
