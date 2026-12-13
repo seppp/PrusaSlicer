@@ -1,0 +1,77 @@
+# Builds a portable Windows x64 PrusaSlicer from this fork (live tool remap branch) on
+# GitHub-hosted runners. The dependency build takes hours, so it runs in its own job and is
+# cached; re-run the workflow if the first run hits the 6 h job limit while building deps.
+name: Live remap - Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - live-tool-remap
+
+concurrency:
+  group: live-remap-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deps:
+    runs-on: windows-2022
+    timeout-minutes: 360
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        shell: bash
+        run: echo "key=deps-win64-${{ hashFiles('deps/**') }}" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: deps/build/destdir
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - name: Build dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: cmd
+        run: |
+          cmake -S deps -B deps/build -G "Visual Studio 17 2022" -A x64
+          cmake --build deps/build --config Release -- /m
+      - name: Save dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: deps/build/destdir
+          key: ${{ steps.key.outputs.key }}
+
+  app:
+    needs: deps
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: deps/build/destdir
+          key: ${{ needs.deps.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Build PrusaSlicer
+        shell: cmd
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="%CD%/deps/build/destdir/usr/local"
+          cmake --build build --config Release --target slic3r-app-launcher -- /m
+      - name: Package portable folder
+        shell: pwsh
+        run: |
+          $src = Get-ChildItem -Path build -Recurse -Directory -Filter Release |
+            Where-Object { Test-Path (Join-Path $_.FullName '*.exe') } |
+            Where-Object { $_.FullName -match 'slic3r-app-launcher' } | Select-Object -First 1
+          if (-not $src) { throw 'launcher output folder not found' }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Get-ChildItem $src.FullName | Where-Object { $_.Name -ne 'resources' } | Copy-Item -Destination out -Recurse
+          Copy-Item -Recurse resources out/resources
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrusaSlicer-live-tool-remap-win64
+          path: out
+          retention-days: 30
