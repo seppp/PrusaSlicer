@@ -296,12 +296,16 @@ ToolRemapResult remap_tools(ProjectInteractor& pi, const ToolRemapOptions& optio
             continue;
         }
 
-        // 1. The object's own tool. Objects inheriting the print's tool get it set explicitly.
+        // 1. The object's own tool. Objects inheriting the print's tool get it set explicitly,
+        //    and objects moved onto the print's tool go back to inherit, so swapping there and back
+        //    restores the original state.
+        int object_effective = 0;
         if (Domain::ConfigItem* item = object->object_settings.items.find(std::string{EXTRUDER_KEY})) {
-            const int current   = item->get<int>();
-            const int effective = current > 0 ? current : default_tool;
-            if (const std::optional<int> to = mapped(options.mapping, effective)) {
-                item->set(*to);
+            const int current = item->get<int>();
+            object_effective  = current > 0 ? current : default_tool;
+            if (const std::optional<int> to = mapped(options.mapping, object_effective)) {
+                item->set(*to == default_tool ? 0 : *to);
+                object_effective    = *to;
                 changed_object_item = item;
                 ++result.objects_changed;
             }
@@ -326,8 +330,15 @@ ToolRemapResult remap_tools(ProjectInteractor& pi, const ToolRemapOptions& optio
             if (const std::optional<int> to =
                     mapped(options.mapping, explicit_override(settings, EXTRUDER_KEY)))
             {
-                settings.overrides.set(std::string{EXTRUDER_KEY}, *to);
-                changed_volume_item = settings.overrides.find(std::string{EXTRUDER_KEY});
+                const std::string key{EXTRUDER_KEY};
+                if (*to == object_effective && object_effective > 0) {
+                    // Same tool as its object: inherit again instead of repeating it.
+                    settings.overrides.find(key)->set(0);
+                    settings.overrides.disable(key);
+                } else {
+                    settings.overrides.set(key, *to);
+                }
+                changed_volume_item = settings.overrides.find(key);
                 ++result.volumes_changed;
             }
             if (options.include_feature_extruders) {
