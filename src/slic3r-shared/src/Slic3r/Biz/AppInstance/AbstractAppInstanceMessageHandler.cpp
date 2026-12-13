@@ -116,6 +116,7 @@ void AbstractAppInstanceMessageHandler::handle_message_type_cli(const std::strin
 
     std::vector<boost::filesystem::path> paths;
     std::vector<std::string> downloads;
+    std::vector<std::string> tool_commands;
     bool has_login_arg = false;
     for (auto it = args.begin(); it != args.end(); ++it) {
         if (it->rfind("prusaslicer://login", 0) == 0) {
@@ -132,6 +133,8 @@ void AbstractAppInstanceMessageHandler::handle_message_type_cli(const std::strin
             paths.emplace_back(p);
         } else if (it->rfind("prusaslicer://open", 0) == 0) {
             downloads.emplace_back(*it);
+        } else if (it->rfind("prusaslicer://tools/", 0) == 0) {
+            tool_commands.emplace_back(*it);
         }
     }
 
@@ -158,6 +161,19 @@ void AbstractAppInstanceMessageHandler::handle_message_type_cli(const std::strin
                 invoke_listeners<Platform::IAppInstanceMessageContentListener>(
                     [&downloads](auto* listener) { listener->on_download_models(downloads); }
                 );
+            }
+        );
+    }
+    if (!tool_commands.empty()) {
+        std::lock_guard<std::mutex> lock(m_dispatcher_mutex);
+        m_dispatcher.dispatch_on_main_thread(
+            [this, tool_commands = std::move(tool_commands)]()
+            {
+                for (const std::string& command : tool_commands) {
+                    invoke_listeners<Platform::IAppInstanceMessageContentListener>(
+                        [&command](auto* listener) { listener->on_tool_command(command); }
+                    );
+                }
             }
         );
     }

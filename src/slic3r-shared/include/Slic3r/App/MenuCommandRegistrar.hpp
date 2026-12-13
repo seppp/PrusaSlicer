@@ -54,6 +54,7 @@ private:
     void register_undo_redo_commands();
     void register_main_menu_commands(Lua::PluginSystem* plugin_system);
     void register_main_menu_edit_commands();
+    void open_remap_tools_dialog();
     void register_main_menu_view_commands();
     void register_main_menu_plugin_commands(Lua::PluginSystem& plugin_system);
     void register_main_menu_config_commands();

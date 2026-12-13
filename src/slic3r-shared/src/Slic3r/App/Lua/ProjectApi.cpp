@@ -11,6 +11,7 @@
 #include "Slic3r/Biz/Emboss/TextShapeProvider.hpp"
 #include "Slic3r/Biz/Format/STL.hpp"
 #include "Slic3r/Biz/Lua/LuaException.hpp"
+#include "Slic3r/Biz/ToolRemap.hpp"
 
 #include <fmt/ranges.h>
 
@@ -411,6 +412,91 @@ struct ProjectLuaApi
             project_interactor.scene_interactor().bed_selection(project_id)->last_selected_bed();
         return {project_interactor, project_id, bed_inst_id};
     }
+
+    void check_selected_project() const
+    {
+        if (project_interactor.selected_project_id() != project_id) {
+            throw Biz::Lua::LuaException("The project changed while the plugin was running");
+        }
+    }
+
+    int tool_count() const
+    {
+        return Biz::selected_printer_tool_count(project_interactor);
+    }
+
+    sol::table tool_assignments(sol::this_state ts) const
+    {
+        check_selected_project();
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        int index = 1;
+        for (const Biz::ToolAssignment& a : Biz::list_tool_assignments(project_interactor)) {
+            sol::table row = lua.create_table();
+            row["object_id"]   = a.object_id;
+            row["object_name"] = a.object_name;
+            if (a.volume_id.has_value()) {
+                row["volume_id"]   = *a.volume_id;
+                row["volume_name"] = a.volume_name;
+            }
+            row["type"]      = a.volume_type;
+            row["extruder"]  = a.extruder;
+            row["effective"] = a.effective;
+            out[index++]     = row;
+        }
+        return out;
+    }
+
+    void set_tool(std::size_t object_id, sol::optional<std::size_t> volume_id, int tool)
+    {
+        check_selected_project();
+        // PluginSystem takes the ExecutePlugin undo snapshot after the plugin finishes.
+        const std::string error = Biz::set_element_tool(
+            project_interactor,
+            object_id,
+            volume_id ? std::optional<std::size_t>{*volume_id} : std::nullopt,
+            tool,
+            false
+        );
+        if (!error.empty()) {
+            throw Biz::Lua::LuaException(error);
+        }
+    }
+
+    sol::table remap_tools(sol::this_state ts, const sol::table& mapping, sol::optional<sol::table> opts)
+    {
+        check_selected_project();
+        Biz::ToolRemapOptions options;
+        options.take_undo_snapshot = false; // PluginSystem takes the ExecutePlugin snapshot.
+        mapping.for_each(
+            [&](const sol::object& key, const sol::object& value)
+            {
+                if (!key.is<int>() || !value.is<int>()) {
+                    throw Biz::Lua::LuaException("remap_tools expects a table {[from] = to, ...}");
+                }
+                options.mapping[key.as<int>()] = value.as<int>();
+            }
+        );
+        if (opts) {
+            options.include_feature_extruders = opts->get_or("features", true);
+            if (sol::optional<sol::table> ids = opts->get<sol::optional<sol::table>>("objects")) {
+                std::set<std::size_t> object_ids;
+                ids->for_each([&](const sol::object&, const sol::object& v)
+                              { object_ids.insert(v.as<std::size_t>()); });
+                options.object_ids = std::move(object_ids);
+            }
+        }
+        const Biz::ToolRemapResult r = Biz::remap_tools(project_interactor, options);
+        if (!r.errors.empty()) {
+            throw Biz::Lua::LuaException(r.errors.front());
+        }
+        sol::state_view lua(ts);
+        sol::table out = lua.create_table();
+        out["objects_changed"]           = r.objects_changed;
+        out["volumes_changed"]           = r.volumes_changed;
+        out["feature_overrides_changed"] = r.feature_overrides_changed;
+        return out;
+    }
 };
 
 
@@ -693,8 +779,15 @@ void ProjectApi::register_api(Biz::Lua::LuaEngine& lua)
 
     //--@class ModelElement
     //--@field type integer The element type identifier.
+    //--@field object_id integer Id of the object (usable with ProjectApi:set_tool).
+    //--@field volume_id integer|nil Id of the volume, nil for objects and instances.
     //- local ModelElement = {}
-    state.new_usertype<ModelElement>("ModelElement", sol::no_constructor, "type", sol::property(&ModelElement::type));
+    state.new_usertype<ModelElement>("ModelElement", sol::no_constructor,
+        "type", sol::property(&ModelElement::type),
+        "object_id", sol::property([](const ModelElement& e) { return e.ref.object_id; }),
+        "volume_id", sol::property([](const ModelElement& e) -> std::optional<std::size_t>
+        { return e.ref.has_volume() ? std::make_optional<std::size_t>(e.ref.volume_id) : std::nullopt; })
+    );
 
     //--@class FloatOrPercentage
     //--@field is_percentage bool
@@ -893,12 +986,57 @@ void ProjectApi::register_api(Biz::Lua::LuaEngine& lua)
     //-- Retrieves the currently active bed instance.
     //--@return BedInstRef
     //- function ProjectApi:current_bed() end
+
+    //--@class ToolAssignment
+    //--@field object_id integer
+    //--@field object_name string
+    //--@field volume_id integer|nil nil for the object row itself
+    //--@field volume_name string|nil
+    //--@field type string "object", "part", "negative", "modifier", "support_blocker", "support_enforcer"
+    //--@field extruder integer Tool set on the element (1-based), 0 = inherit
+    //--@field effective integer Tool that prints the element after inheritance, 0 = not a single tool
+    //- local ToolAssignment = {}
+
+    //--@class ToolRemapOpts
+    //--@field objects? integer[] Only remap these object ids.
+    //--@field features? boolean Also remap explicit per-feature extruder overrides (default true).
+    //- local ToolRemapOpts = {}
+
+    //--@class ToolRemapResult
+    //--@field objects_changed integer
+    //--@field volumes_changed integer
+    //--@field feature_overrides_changed integer
+    //- local ToolRemapResult = {}
+
+    //-- Number of tools of the selected printer.
+    //--@return integer
+    //- function ProjectApi:tool_count() end
+
+    //-- Lists the tool assignment of every object and volume of the project.
+    //--@return ToolAssignment[]
+    //- function ProjectApi:tool_assignments() end
+
+    //-- Sets the tool of an object (volume_id nil) or of a volume. Tool 0 means inherit.
+    //--@param object_id integer
+    //--@param volume_id integer|nil
+    //--@param tool integer
+    //- function ProjectApi:set_tool(object_id, volume_id, tool) end
+
+    //-- Reassigns tools in the whole project, e.g. { [2] = 5 } or a swap { [2] = 5, [5] = 2 }.
+    //--@param mapping table<integer, integer> old tool -> new tool (1-based)
+    //--@param opts? ToolRemapOpts
+    //--@return ToolRemapResult
+    //- function ProjectApi:remap_tools(mapping, opts) end
     state.new_usertype<ProjectLuaApi>("ProjectApi",
         sol::no_constructor,
         "add_object", &ProjectLuaApi::add_object,
         "insert_layer_custom_gcode", &ProjectLuaApi::insert_layer_custom_gcode,
         "clear_layer_custom_steps", &ProjectLuaApi::clear_layer_custom_steps,
-        "current_bed", &ProjectLuaApi::current_bed
+        "current_bed", &ProjectLuaApi::current_bed,
+        "tool_count", &ProjectLuaApi::tool_count,
+        "tool_assignments", &ProjectLuaApi::tool_assignments,
+        "set_tool", &ProjectLuaApi::set_tool,
+        "remap_tools", &ProjectLuaApi::remap_tools
     );
     //-api = require("api")
 

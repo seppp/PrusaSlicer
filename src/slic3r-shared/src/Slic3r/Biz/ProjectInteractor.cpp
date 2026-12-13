@@ -1,4 +1,5 @@
 #include "Slic3r/Biz/ProjectInteractor.hpp"
+#include "Slic3r/Biz/ToolRemap.hpp"
 
 #include <chrono>
 #include <Slic3r/Assert.hpp>
@@ -1262,6 +1263,11 @@ void ProjectInteractor::on_download_models(const std::vector<std::string>& messa
         std::make_shared<FileDownloader::PrintablesFileDownloaderTag>()
     );
 }
+void ProjectInteractor::on_tool_command(const std::string& url)
+{
+    handle_tool_command_url(*this, url);
+}
+
 void ProjectInteractor::download_model_from_printables_tab(FileDownloader::FileDownloaderMultiTicket data)
 {
     m_file_downloader_interactor.init_multi_job(std::move(data));

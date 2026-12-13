@@ -29,6 +29,7 @@ struct CommandName
     static constexpr const char* ArrangeGizmo               = "arrange-gizmo";
     static constexpr const char* Arrange                    = "arrange";
     static constexpr const char* ArrangeSelection           = "arrange-selection";
+    static constexpr const char* RemapTools                 = "remap-tools";
     static constexpr const char* SimplifyGizmo              = "simplify-gizmo";
     static constexpr const char* TextGizmo                  = "text-gizmo";
     static constexpr const char* CreateObjectAsText         = "create-object-as-text";

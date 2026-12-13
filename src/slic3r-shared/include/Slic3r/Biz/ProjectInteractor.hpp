@@ -614,6 +614,11 @@ public:
      */
     void on_download_models(const std::vector<std::string>& message) override;
 
+    /**
+     * @brief Callback from AppInstanceMessageHandler: prusaslicer://tools/... (live tool remapping).
+     */
+    void on_tool_command(const std::string& url) override;
+
     void download_model_from_printables_tab(FileDownloader::FileDownloaderMultiTicket data);
 
     /**

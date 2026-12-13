@@ -413,6 +413,13 @@ public:
 
     void set_item_override(const Domain::ConfigItem& item, bool enable, size_t index = 0) override;
 
+    /**
+     * @brief Notifies listeners about object / volume settings that were changed directly on the
+     * model (e.g. by a bulk tool remap), not through set_item_value. Invalidates the backup,
+     * fires on_preset_value_changed for each item and restarts slicing once.
+     */
+    void notify_object_settings_changed(const std::vector<const Domain::ConfigItem*>& items);
+
     /// Replaces the macro overrides layer of the given id, or removes it when `layer` is empty.
     void set_macro_overrides(
         const std::string& id,

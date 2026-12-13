@@ -24,6 +24,11 @@ public:
     virtual void on_backup_id_requested() {}
 
     virtual void on_backup_id_provided(const std::string& id) {}
+
+    /**
+     * @brief A prusaslicer://tools/... command forwarded from another instance (see Biz/ToolRemap.hpp).
+     */
+    virtual void on_tool_command(const std::string& url) {}
 };
 
 } // namespace Slic3r::Biz::Platform

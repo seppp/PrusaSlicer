@@ -55,6 +55,8 @@ std::string MenuBuilder::item_name_translated(UniversalMenuItemName menu_item_na
                     return Biz::_u8L("Arrange");
                 case MenuItemName::ArrangeSelection:
                     return Biz::_u8L("Arrange selection");
+                case MenuItemName::RemapTools:
+                    return Biz::_u8L("Remap tools") + dots;
                 case MenuItemName::Search:
                     return Biz::_u8L("Search");
                 case MenuItemName::Preferences:

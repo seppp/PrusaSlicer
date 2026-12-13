@@ -22,6 +22,7 @@ enum class MenuItemName
     Search,
     Arrange,
     ArrangeSelection,
+    RemapTools,
 
     ShapeGallery,
 

@@ -3332,6 +3332,19 @@ void PresetInteractor::set_item_override(const Domain::ConfigItem& item, bool en
     invoke_slicing_input_changed();
 }
 
+void PresetInteractor::notify_object_settings_changed(
+    const std::vector<const Domain::ConfigItem*>& items
+)
+{
+    m_backup_store.invalidate_backup(m_selected_project_id);
+    for (const Domain::ConfigItem* item : items) {
+        if (item != nullptr) {
+            invoke_on_preset_value_changed(*item);
+        }
+    }
+    invoke_slicing_input_changed();
+}
+
 void PresetInteractor::set_macro_overrides(
     const std::string& id,
     std::optional<Domain::MacroOverridesLayerFDM> layer

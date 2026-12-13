@@ -867,6 +867,8 @@ set(SLIC3R_SHARED_FILES
         include/Slic3r/Biz/Utils/CopyFile.hpp
         include/Slic3r/Biz/ObjectSettingsInteractor.hpp
         src/Slic3r/Biz/ObjectSettingsInteractor.cpp
+        include/Slic3r/Biz/ToolRemap.hpp
+        src/Slic3r/Biz/ToolRemap.cpp
         include/Slic3r/Biz/ObjectSettingsObservableList.hpp
         src/Slic3r/Biz/ObjectSettingsObservableList.cpp
         include/Slic3r/Biz/OverridableConfigBoxObservableList.hpp

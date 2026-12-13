@@ -155,3 +155,8 @@ are named same as in the example commands above):
 ```
 
 The output of this command is `com.example.my-plugin.zip` file to distribute.
+
+## Tool remapping
+
+`api.project` can list and change which tool prints each object and part, see
+[Live_Tool_Remap.md](Live_Tool_Remap.md).
