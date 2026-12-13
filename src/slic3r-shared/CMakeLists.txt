@@ -204,6 +204,8 @@ set(SLIC3R_SHARED_FILES
         src/Slic3r/App/MultiSelections.cpp
         include/Slic3r/App/ObjectListWindow.hpp
         src/Slic3r/App/ObjectListWindow.cpp
+        include/Slic3r/App/RemapToolsDialog.hpp
+        src/Slic3r/App/RemapToolsDialog.cpp
         include/Slic3r/App/CubeView.hpp
         src/Slic3r/App/CubeView.cpp
         include/Slic3r/App/SidebarBed.hpp

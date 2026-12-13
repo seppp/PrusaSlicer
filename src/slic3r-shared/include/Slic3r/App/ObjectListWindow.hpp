@@ -2,6 +2,7 @@
 
 #include "Slic3r/App/Yoga/CollapsibleWindow.hpp"
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace Slic3r::Biz {
@@ -29,11 +30,22 @@ class BedSlicedInfo;
 
 class ObjectListItem;
 class IShowContextMenuListener;
+class Navigator;
+class RemapToolsDialog;
+class ToolsInUseStrip;
 
 class ObjectListWindow : public Yoga::CollapsibleWindow
 {
 public:
-    explicit ObjectListWindow(Biz::ProjectInteractor& project_interactor, bool for_plater);
+    /**
+     * @param navigator When given (Plater), the window shows the "Tools in use" strip and owns the
+     * Remap tools dialog.
+     */
+    explicit ObjectListWindow(
+        Biz::ProjectInteractor& project_interactor,
+        bool for_plater,
+        Navigator* navigator = nullptr
+    );
     void update_sliced_info();
 
     void set_bed_instance_icons(const Plater::BedThumbnailTextures& icons);
@@ -51,11 +63,25 @@ public:
      */
     void start_renaming_selected();
 
+    /**
+     * @brief Opens the Remap tools dialog next to the object list (Plater only).
+     * @param focus_tool Tool row to show first and highlight (1-based).
+     * @param prefer_selection Start with the scope set to the selected objects, if any.
+     */
+    void open_remap_tools_dialog(std::optional<int> focus_tool = std::nullopt, bool prefer_selection = true);
+
+    /**
+     * @brief True when the Remap tools dialog can be used (Plater, multi-tool printer, objects).
+     */
+    bool can_remap_tools() const;
+
     std::function<void()> on_config_container_added{nullptr};
 
 private:
     Yoga::LayoutButton* m_add_container_button{nullptr};
     ObjectListItem* m_object_list{nullptr};
+    ToolsInUseStrip* m_tools_strip{nullptr};
+    RemapToolsDialog* m_remap_tools_dialog{nullptr};
 
     // Preview only.
     ObjectList::BedSlicedInfo* m_sliced_info{nullptr};

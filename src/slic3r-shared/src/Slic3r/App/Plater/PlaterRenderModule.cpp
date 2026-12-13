@@ -461,6 +461,16 @@ void PlaterRenderModule::register_commands()
                 }
             )
         )
+        // Command for opening the Remap tools dialog next to the object list
+        .register_command(
+            std::make_unique<UIItemCommand>(
+                CommandName::RemapTools,
+                [this]() { m_object_list->open_remap_tools_dialog(std::nullopt, true); },
+                UIItemCommandExtraOpts{
+                    .enabled = [this]() { return m_object_list.get() != nullptr && m_object_list->can_remap_tools(); }
+                }
+            )
+        )
         // Command for renaming the selected object/volume in the object list
         .register_command(
             std::make_unique<UIItemCommand>(
@@ -602,7 +612,9 @@ void PlaterRenderModule::init_scene_layout()
         &m_plugin_system
     );
 
-    m_object_list = Passthrough(std::make_unique<ObjectListWindow>(m_project_interactor, true));
+    m_object_list = Passthrough(
+        std::make_unique<ObjectListWindow>(m_project_interactor, true, m_render_module_navigator)
+    );
     m_object_list->set_gizmo_controller(m_gizmo_manager.get());
     m_object_list->add_context_menu_listener(this);
     m_object_list->on_config_container_added = [this]()

@@ -459,6 +459,7 @@ void MenuCommandRegistrar::register_object_menu_commands()
         )
         .append_item_from_command(MenuItemName::DeleteSelectedObject, CommandName::DeleteSelected)
         .append_item_from_command(MenuItemName::RenameObject, CommandName::RenameSelected)
+        .append_item_from_command(MenuItemName::RemapToolsObject, CommandName::RemapTools)
         .append_separator()
         .append_item(
             MenuItemName::SetNumberOfInstances,
@@ -1073,6 +1074,7 @@ void MenuCommandRegistrar::register_volume_menu_commands()
     builder.push_path_level(MenuItemName::VolumeContextMenu)
         .append_item_from_command(MenuItemName::DeleteSelectedVolume, CommandName::DeleteSelected)
         .append_item_from_command(MenuItemName::RenameVolume, CommandName::RenameSelected)
+        .append_item_from_command(MenuItemName::RemapToolsVolume, CommandName::RemapTools)
         .append_item_from_command(MenuItemName::CopyVolume, CommandName::CopyModelItems)
         .append_separator()
         .append_item_from_command(MenuItemName::ExportVolume, CommandName::ExportAsStl)
@@ -1103,6 +1105,7 @@ void MenuCommandRegistrar::register_multi_object_menu_commands()
             MenuItemName::SetMultiObjectsNumberOfInstances,
             CommandName::SetNumberOfInstances
         )
+        .append_item_from_command(MenuItemName::RemapToolsMultiObjects, CommandName::RemapTools)
         .append_separator()
 #if SLIC3R_ENABLE_WIN10_MESH_REPAIR
         .append_item_from_command(
@@ -1729,7 +1732,7 @@ void MenuCommandRegistrar::register_main_menu_edit_commands()
         .register_menu_item(
             {MenuItemName::MainMenu, MenuItemName::Edit, MenuItemName::RemapTools},
             std::make_unique<UIItemCommand>(
-                CommandName::RemapTools,
+                CommandName::RemapToolsMenu,
                 [this]() { open_remap_tools_dialog(); },
                 UIItemCommandExtraOpts{
                     .enabled = [this]()
@@ -1746,58 +1749,10 @@ void MenuCommandRegistrar::register_main_menu_edit_commands()
 
 void MenuCommandRegistrar::open_remap_tools_dialog()
 {
-    // With objects selected, only those are remapped, otherwise the whole project.
-    std::optional<std::set<std::size_t>> object_ids;
-    const Biz::Scene::ObjectSelection& selection =
-        m_project_interactor.scene_interactor().object_selection();
-    if (!selection.empty()) {
-        std::set<std::size_t> ids;
-        for (const Domain::ElementRef& element : selection.elements) {
-            ids.insert(element.object_id);
-        }
-        object_ids = std::move(ids);
+    // The dialog lives next to the Plater's object list, the Plater registers the command.
+    if (dynamic_cast<Plater::PlaterRenderModule*>(&m_render_module) != nullptr) {
+        m_render_module.command(CommandName::RemapTools).execute();
     }
-
-    const int tool_count = Biz::selected_printer_tool_count(m_project_interactor);
-    const std::string scope = object_ids.has_value()
-        ? fmt::format(fmt::runtime(_u8L("the {} selected object(s)")), object_ids->size())
-        : _u8L("all objects of the project");
-
-    m_navigator.input_text(
-        _u8L("Remap tools"),
-        fmt::format(
-            fmt::runtime(_u8L(
-                // TRN {0} is "all objects of the project" or "the N selected object(s)", {1} the number of tools
-                "Move everything printed by one tool to another, in {0}.\n"
-                "Write old>new, separate more pairs with commas, e.g. \"2>5\" or \"2>5, 5>2\" to swap.\n"
-                "Tools are numbered 1 to {1}. Painted areas are not changed."
-            )),
-            scope,
-            tool_count
-        ),
-        std::string{},
-        [this, object_ids](const std::string& text)
-        {
-            auto& dialogs = AppServices::instance().dialog_manager();
-            const std::optional<std::map<int, int>> mapping = Biz::parse_tool_mapping(text);
-            if (!mapping.has_value()) {
-                dialogs.show_warning_dialog(
-                    _u8L("Could not read the tool mapping. Use old>new pairs, e.g. 2>5, 5>2."),
-                    _u8L("Remap tools")
-                );
-                return;
-            }
-            Biz::ToolRemapOptions options;
-            options.mapping    = *mapping;
-            options.object_ids = object_ids;
-            const Biz::ToolRemapResult result = Biz::remap_tools(m_project_interactor, options);
-            if (!result.errors.empty()) {
-                dialogs.show_warning_dialog(result.errors.front(), _u8L("Remap tools"));
-            } else if (!result.changed()) {
-                dialogs.show_info_dialog(_u8L("No part uses the given tool(s), nothing changed."), _u8L("Remap tools"));
-            }
-        }
-    );
 }
 
 void MenuCommandRegistrar::register_main_menu_view_commands()

@@ -20,8 +20,19 @@ All pairs apply at once, so `2>5, 5>2` swaps two tools.
 
 ## 1. In the UI
 
-*Menu → Edit → Remap tools…* Enter `old>new` pairs, e.g. `2>5` or `2>5, 5>2`.
-With objects selected only those objects are remapped, otherwise the whole project.
+The *Remap tools* dialog opens next to the object list. There are four ways in:
+
+- the orange **Remap tools…** button in the *Tools in use* strip above the object list;
+- a tool chip in that strip (colour, number, part count), which opens the dialog with that tool's
+  row first;
+- right-click an object, a part or several objects → *Remap tools…* (starts scoped to the selection);
+- *Menu → Edit → Remap tools…*.
+
+The dialog lists every tool that prints a part, with its colour and part count. Pick the new tool
+on a row with the colour buttons; rows can trade tools (3 → 5 and 5 → 3 swaps them). *Apply to*
+switches between the whole project and the selected objects, and a toggle includes per-feature
+tool overrides. The summary shows how many parts change, and *Remap N parts* applies everything
+as one undo step. Painted areas are not changed.
 
 ## 2. From a Lua plugin
 

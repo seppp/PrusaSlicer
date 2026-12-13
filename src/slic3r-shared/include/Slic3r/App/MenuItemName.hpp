@@ -23,6 +23,9 @@ enum class MenuItemName
     Arrange,
     ArrangeSelection,
     RemapTools,
+    RemapToolsObject,
+    RemapToolsVolume,
+    RemapToolsMultiObjects,
 
     ShapeGallery,
 
